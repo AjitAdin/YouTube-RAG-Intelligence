@@ -1,0 +1,10 @@
+flask
+flask-cors
+youtube-transcript-api
+langchain
+langchain-groq
+langchain-text-splitters
+langchain-community
+langchain-core
+sentence-transformers
+faiss-cpu

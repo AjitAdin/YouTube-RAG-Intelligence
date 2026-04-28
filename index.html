@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YouTube RAG Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1c1c1c;
+    --surface3: #242424;
+    --border: rgba(255,255,255,0.06);
+    --border-hover: rgba(255,255,255,0.14);
+    --text: #f0ede8;
+    --muted: #888;
+    --muted-dark: #666;
+    --accent: #c8f04e;
+    --accent-dim: rgba(200,240,78,0.08);
+    --accent-glow: rgba(200,240,78,0.15);
+    --accent-dark: #8aaa2a;
+    --blue: #5eb8f0;
+    --blue-dim: rgba(94,184,240,0.1);
+    --purple: #b084f5;
+    --purple-dim: rgba(176,132,245,0.1);
+    --red: #f05e5e;
+    --orange: #f0a05e;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  html { 
+    background: var(--bg); 
+    color: var(--text); 
+    font-family: 'DM Sans', sans-serif; 
+    font-size: 15px; 
+    line-height: 1.6; 
+    min-height: 100vh;
+  }
+
+  body { 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    padding: 40px 20px 100px; 
+    min-height: 100vh; 
+  }
+
+  /* ── Layout ── */
+  .shell { width: 100%; max-width: 1200px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ── Header ── */
+  header { margin-bottom: 32px; text-align: center; }
+  .logo { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .logo-icon { 
+    width: 48px; 
+    height: 48px; 
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%); 
+    border-radius: 12px; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    box-shadow: 0 4px 16px rgba(200,240,78,0.2);
+  }
+  .logo-icon svg { width: 24px; height: 24px; }
+  h1 { 
+    font-family: 'Instrument Serif', serif; 
+    font-size: 42px; 
+    font-weight: 400; 
+    letter-spacing: -0.5px; 
+    background: linear-gradient(135deg, var(--text) 0%, var(--muted) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  h1 em { 
+    color: var(--accent); 
+    font-style: italic;
+    -webkit-text-fill-color: var(--accent);
+  }
+  .subtitle { 
+    font-size: 14px; 
+    color: var(--muted); 
+    margin-top: 6px;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ── Cards ── */
+  .card { 
+    background: var(--surface); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius); 
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-dim), transparent);
+  }
+  
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .card-title { 
+    font-size: 12px; 
+    font-weight: 600; 
+    letter-spacing: 0.1em; 
+    text-transform: uppercase; 
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-badge {
+    background: var(--accent-dim);
+    color: var(--accent);
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Form elements ── */
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  label { 
+    display: block; 
+    font-size: 13px; 
+    font-weight: 500;
+    color: var(--muted); 
+    margin-bottom: 8px; 
+  }
+
+  input[type="url"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 14px 16px;
+    outline: none;
+    transition: all 0.2s;
+  }
+  input:focus { 
+    border-color: var(--accent); 
+    background: var(--surface3);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+  input::placeholder { color: var(--muted-dark); }
+
+  /* ── Buttons ── */
+  .btn { 
+    display: inline-flex; 
+    align-items: center; 
+    justify-content: center;
+    gap: 8px; 
+    padding: 14px 24px; 
+    border-radius: var(--radius-sm); 
+    font-size: 14px; 
+    font-weight: 600; 
+    border: none; 
+    cursor: pointer; 
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    transform: translate(-50%, -50%);
+    transition: width 0.4s, height 0.4s;
+  }
+  .btn:hover::before {
+    width: 300px;
+    height: 300px;
+  }
+  
+  .btn-primary { 
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+    color: #0a0a0a; 
+    box-shadow: 0 4px 14px var(--accent-dim);
+  }
+  .btn-primary:hover { 
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px var(--accent-glow);
+  }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  
+  .btn-ghost { 
+    background: var(--surface2); 
+    color: var(--text); 
+    border: 1px solid var(--border); 
+  }
+  .btn-ghost:hover { 
+    border-color: var(--accent); 
+    background: var(--surface3); 
+  }
+  .btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-full { width: 100%; }
+
+  /* ── Video Player ── */
+  .video-container {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%;
+    background: #000;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .video-container iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .video-placeholder {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--surface2) 0%, var(--surface) 100%);
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* ── Process Steps ── */
+  .process-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .step {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .step::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--border);
+    transition: all 0.3s;
+  }
+  .step.active::before { background: var(--blue); }
+  .step.done::before { background: var(--accent); }
+  
+  .step-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 600;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+  .step.active .step-icon { 
+    background: var(--blue-dim); 
+    border-color: var(--blue); 
+    color: var(--blue);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .step.done .step-icon { 
+    background: var(--accent-dim); 
+    border-color: var(--accent); 
+    color: var(--accent);
+  }
+  
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--blue); }
+    50% { box-shadow: 0 0 0 6px transparent; }
+  }
+  
+  .step-content { flex: 1; }
+  .step-title { 
+    font-size: 14px; 
+    font-weight: 600; 
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  .step.active .step-title { color: var(--blue); }
+  .step.done .step-title { color: var(--accent); }
+  
+  .step-desc { 
+    font-size: 12px; 
+    color: var(--muted); 
+    line-height: 1.5;
+  }
+  .step-meta {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted-dark);
+    font-family: 'DM Mono', monospace;
+  }
+  .step-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* ── Stats Grid ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .stat-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    text-align: center;
+  }
+  .stat-value {
+    font-size: 24px;
+    font-weight: 600;
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Spinner ── */
+  .spinner { 
+    width: 18px; 
+    height: 18px; 
+    border: 2px solid rgba(255,255,255,0.1); 
+    border-top-color: var(--accent); 
+    border-radius: 50%; 
+    animation: spin 0.6s linear infinite; 
+    flex-shrink: 0; 
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Summary Box ── */
+  .summary-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 20px;
+    font-size: 14px;
+    line-height: 1.85;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+  .summary-box.loading {
+    color: var(--muted);
+    font-style: italic;
+    text-align: center;
+  }
+
+  /* ── Quick Questions ── */
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .chip {
+    padding: 8px 14px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    background: var(--surface2);
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+    transform: translateY(-1px);
+  }
+
+  /* ── Q&A History ── */
+  .qa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .qa-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+  }
+  .qa-q {
+    font-size: 13px;
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .qa-q::before {
+    content: '▸';
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .qa-a {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text);
+  }
+  .qa-meta {
+    font-size: 11px;
+    color: var(--muted-dark);
+    font-family: 'DM Mono', monospace;
+    margin-top: 8px;
+    display: flex;
+    gap: 12px;
+  }
+
+  /* ── Input Group ── */
+  .input-group {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .input-group input {
+    flex: 1;
+  }
+  input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    padding: 14px 16px;
+    outline: none;
+    transition: all 0.2s;
+  }
+  input[type="text"]:focus {
+    border-color: var(--accent);
+    background: var(--surface3);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  /* ── Error ── */
+  .error-msg {
+    color: var(--red);
+    font-size: 13px;
+    margin-top: 10px;
+    padding: 12px;
+    background: rgba(240,94,94,0.08);
+    border: 1px solid rgba(240,94,94,0.2);
+    border-radius: var(--radius-sm);
+    display: none;
+  }
+
+  /* ── Hidden ── */
+  .hidden { display: none !important; }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: 60px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted-dark);
+  }
+  footer code {
+    font-family: 'DM Mono', monospace;
+    background: var(--surface);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── Progress Bar ── */
+  .progress-bar {
+    height: 3px;
+    background: var(--surface3);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--blue));
+    width: 0%;
+    transition: width 0.5s ease;
+  }
+
+  /* ── Tooltip ── */
+  .tooltip {
+    position: relative;
+    display: inline-block;
+  }
+  .tooltip .tooltiptext {
+    visibility: hidden;
+    width: 200px;
+    background-color: var(--surface3);
+    color: var(--text);
+    text-align: center;
+    border-radius: 6px;
+    padding: 8px;
+    position: absolute;
+    z-index: 1;
+    bottom: 125%;
+    left: 50%;
+    margin-left: -100px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    font-size: 12px;
+    border: 1px solid var(--border);
+  }
+  .tooltip:hover .tooltiptext {
+    visibility: visible;
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 5v14l11-7z" fill="#0a0a0a"/>
+        </svg>
+      </div>
+      <h1>YouTube <em>RAG</em> Intelligence</h1>
+    </div>
+    <p class="subtitle">Advanced Retrieval-Augmented Generation powered by Groq LLaMA 3.3 70B • FAISS Vector Search • MiniLM Embeddings</p>
+  </header>
+
+  <!-- Main Input -->
+  <div class="card" style="margin-bottom: 20px;">
+    <div class="card-header">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <rect width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M5 4l5 3-5 3V4z" fill="currentColor"/>
+        </svg>
+        Load YouTube Video
+      </div>
+    </div>
+    <div class="field">
+      <label for="yt-url">Video URL</label>
+      <input type="url" id="yt-url" placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />
+    </div>
+    <button class="btn btn-primary btn-full" id="load-btn" onclick="loadVideo()">
+      <span id="load-label">Analyze Video</span>
+      <div class="spinner hidden" id="load-spinner"></div>
+    </button>
+    <div class="error-msg" id="load-error"></div>
+  </div>
+
+  <!-- Two Column Layout -->
+  <div class="grid">
+    
+    <!-- Left Column: Video & Summary -->
+    <div>
+      <!-- Video Player -->
+      <div class="card hidden" id="video-card" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5 4l5 3-5 3V4z" fill="currentColor"/>
+            </svg>
+            Video Player
+          </div>
+        </div>
+        <div class="video-container" id="video-container">
+          <div class="video-placeholder">No video loaded</div>
+        </div>
+        <div class="stats-grid" id="video-stats"></div>
+      </div>
+
+      <!-- Summary -->
+      <div class="card hidden" id="summary-card">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <rect x="2" y="2" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <line x1="4" y1="5" x2="10" y2="5" stroke="currentColor" stroke-width="1.5"/>
+              <line x1="4" y1="7.5" x2="10" y2="7.5" stroke="currentColor" stroke-width="1.5"/>
+              <line x1="4" y1="10" x2="8" y2="10" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            Key Takeaways
+          </div>
+          <div class="card-badge">AI Generated</div>
+        </div>
+        <div class="summary-box" id="summary-out"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Process & Stats -->
+    <div>
+      <!-- Processing Steps -->
+      <div class="card hidden" id="process-card" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            RAG Pipeline Status
+          </div>
+        </div>
+        <div class="process-flow">
+          <div class="step" id="step-1">
+            <div class="step-icon">1</div>
+            <div class="step-content">
+              <div class="step-title">Transcript Extraction</div>
+              <div class="step-desc">Fetching captions from YouTube API</div>
+              <div class="step-meta hidden" id="meta-1"></div>
+            </div>
+          </div>
+          <div class="step" id="step-2">
+            <div class="step-icon">2</div>
+            <div class="step-content">
+              <div class="step-title">Chunking & Embedding</div>
+              <div class="step-desc">Creating vector embeddings with MiniLM-L6-v2</div>
+              <div class="step-meta hidden" id="meta-2"></div>
+            </div>
+          </div>
+          <div class="step" id="step-3">
+            <div class="step-icon">3</div>
+            <div class="step-content">
+              <div class="step-title">FAISS Indexing</div>
+              <div class="step-desc">Building similarity search index</div>
+              <div class="step-meta hidden" id="meta-3"></div>
+            </div>
+          </div>
+          <div class="step" id="step-4">
+            <div class="step-icon">4</div>
+            <div class="step-content">
+              <div class="step-title">Summary Generation</div>
+              <div class="step-desc">Querying Groq LLaMA 3.3 70B</div>
+              <div class="step-meta hidden" id="meta-4"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Q&A Section -->
+  <div class="card hidden" id="qa-card">
+    <div class="card-header">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M7 4v3M7 9h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Ask Questions
+      </div>
+      <div class="card-badge">Interactive RAG</div>
+    </div>
+    
+    <div class="quick-chips">
+      <button class="chip" onclick="quickAsk('What are the main topics discussed?')">📋 Main Topics</button>
+      <button class="chip" onclick="quickAsk('What conclusions were drawn?')">💡 Conclusions</button>
+      <button class="chip" onclick="quickAsk('Who is the target audience?')">👥 Target Audience</button>
+      <button class="chip" onclick="quickAsk('What examples were mentioned?')">📚 Examples</button>
+      <button class="chip" onclick="quickAsk('What are the key action items?')">✅ Action Items</button>
+    </div>
+
+    <div class="qa-list hidden" id="qa-list"></div>
+
+    <div class="input-group">
+      <input 
+        type="text" 
+        id="q-input" 
+        placeholder="Ask anything about the video..." 
+        onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendQuestion(); }"
+      />
+      <button class="btn btn-ghost" id="ask-btn" onclick="sendQuestion()">
+        <span id="ask-label">Ask</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" id="ask-icon">
+          <path d="M2 8h12M10 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="spinner hidden" id="ask-spinner"></div>
+      </button>
+    </div>
+    <div class="error-msg" id="ask-error"></div>
+  </div>
+
+  <footer>
+    Backend: <code>http://localhost:5000</code> • Powered by <strong>Groq</strong>, <strong>FAISS</strong>, <strong>LangChain</strong>
+  </footer>
+
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+let currentVideoId = null;
+
+function setStep(n, state) {
+  const el = document.getElementById('step-' + n);
+  el.className = 'step ' + state;
+  const icon = el.querySelector('.step-icon');
+  if (state === 'done') {
+    icon.innerHTML = '✓';
+  } else {
+    icon.textContent = n;
+  }
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function setLoading(loading) {
+  document.getElementById('load-btn').disabled = loading;
+  document.getElementById('load-label').textContent = loading ? 'Processing...' : 'Analyze Video';
+  document.getElementById('load-spinner').classList.toggle('hidden', !loading);
+}
+
+function setAskLoading(loading) {
+  document.getElementById('ask-btn').disabled = loading;
+  document.getElementById('ask-label').style.display = loading ? 'none' : 'inline';
+  document.getElementById('ask-icon').style.display = loading ? 'none' : 'inline';
+  document.getElementById('ask-spinner').classList.toggle('hidden', !loading);
+  document.getElementById('q-input').disabled = loading;
+}
+
+function showVideo(videoId) {
+  currentVideoId = videoId;
+  const container = document.getElementById('video-container');
+  container.innerHTML = `<iframe 
+    src="https://www.youtube.com/embed/${videoId}" 
+    frameborder="0" 
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+    allowfullscreen>
+  </iframe>`;
+  document.getElementById('video-card').classList.remove('hidden');
+}
+
+function updateStats(stats) {
+  const statsHtml = `
+    <div class="stat-box">
+      <div class="stat-value">${(stats.transcript_length / 1000).toFixed(1)}k</div>
+      <div class="stat-label">Characters</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value">${stats.chunk_count}</div>
+      <div class="stat-label">Chunks</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value">${stats.transcript_time}s</div>
+      <div class="stat-label">Fetch Time</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value">${stats.embedding_time}s</div>
+      <div class="stat-label">Embed Time</div>
+    </div>
+  `;
+  document.getElementById('video-stats').innerHTML = statsHtml;
+}
+
+function updateStepMeta(step, html) {
+  const meta = document.getElementById('meta-' + step);
+  meta.innerHTML = html;
+  meta.classList.remove('hidden');
+}
+
+async function loadVideo() {
+  const url = document.getElementById('yt-url').value.trim();
+  showError('load-error', '');
+
+  if (!url) return showError('load-error', 'Please enter a YouTube URL.');
+
+  setLoading(true);
+  document.getElementById('process-card').classList.remove('hidden');
+  document.getElementById('summary-card').classList.add('hidden');
+  document.getElementById('qa-card').classList.add('hidden');
+  document.getElementById('video-card').classList.add('hidden');
+  
+  // Reset steps
+  for (let i = 1; i <= 4; i++) {
+    setStep(i, '');
+    document.getElementById('meta-' + i).classList.add('hidden');
+  }
+
+  try {
+    // Step 1: Start
+    setStep(1, 'active');
+    await tick(400);
+
+    const res = await fetch(API + '/load', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Server error');
+
+    // Step 1: Done
+    setStep(1, 'done');
+    updateStepMeta(1, `
+      <span>📄 ${(data.stats.transcript_length / 1000).toFixed(1)}k chars</span>
+      <span>⏱️ ${data.stats.transcript_time}s</span>
+    `);
+    
+    // Step 2: Embedding
+    setStep(2, 'active');
+    await tick(600);
+    setStep(2, 'done');
+    updateStepMeta(2, `
+      <span>🔢 ${data.stats.chunk_count} chunks</span>
+      <span>⏱️ ${data.stats.embedding_time}s</span>
+    `);
+
+    // Step 3: Indexing
+    setStep(3, 'active');
+    await tick(400);
+    setStep(3, 'done');
+    updateStepMeta(3, `
+      <span>📊 FAISS index built</span>
+      <span>🔍 Top-5 retrieval</span>
+    `);
+
+    // Step 4: Summary
+    setStep(4, 'active');
+    await tick(800);
+    setStep(4, 'done');
+    updateStepMeta(4, `
+      <span>🤖 LLaMA 3.3 70B</span>
+      <span>⏱️ ${data.stats.summary_time}s</span>
+    `);
+
+    // Show results
+    showVideo(data.video_id);
+    updateStats(data.stats);
+    document.getElementById('summary-out').textContent = data.summary;
+    document.getElementById('summary-card').classList.remove('hidden');
+    document.getElementById('qa-card').classList.remove('hidden');
+    document.getElementById('qa-list').innerHTML = '';
+    document.getElementById('qa-list').classList.add('hidden');
+
+  } catch (e) {
+    showError('load-error', e.message);
+    for (let i = 1; i <= 4; i++) setStep(i, '');
+  }
+
+  setLoading(false);
+}
+
+async function sendQuestion() {
+  const q = document.getElementById('q-input').value.trim();
+  if (!q) return;
+  document.getElementById('q-input').value = '';
+  await doAsk(q);
+}
+
+async function quickAsk(q) {
+  await doAsk(q);
+}
+
+async function doAsk(question) {
+  showError('ask-error', '');
+  setAskLoading(true);
+
+  const list = document.getElementById('qa-list');
+  list.classList.remove('hidden');
+
+  const item = document.createElement('div');
+  item.className = 'qa-item';
+  item.innerHTML = `
+    <div class="qa-q">${escHtml(question)}</div>
+    <div class="qa-a" style="color:var(--muted);font-style:italic;">Searching knowledge base...</div>
+  `;
+  list.appendChild(item);
+  item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  try {
+    const res = await fetch(API + '/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Server error');
+    
+    item.querySelector('.qa-a').textContent = data.answer;
+    item.querySelector('.qa-a').style.cssText = '';
+    
+    const meta = document.createElement('div');
+    meta.className = 'qa-meta';
+    meta.innerHTML = `
+      <span>🔍 ${data.chunks_used} chunks retrieved</span>
+      <span>⏱️ ${data.response_time}s</span>
+    `;
+    item.appendChild(meta);
+    
+  } catch (e) {
+    item.querySelector('.qa-a').textContent = 'Error: ' + e.message;
+    item.querySelector('.qa-a').style.color = 'var(--red)';
+    item.querySelector('.qa-a').style.fontStyle = 'normal';
+  }
+
+  setAskLoading(false);
+}
+
+function tick(ms) { return new Promise(r => setTimeout(r, ms)); }
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
